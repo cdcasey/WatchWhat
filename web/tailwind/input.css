@@ -21,4 +21,7 @@
   body { -webkit-tap-highlight-color: transparent; }
   button:not(:disabled), [role="button"] { cursor: pointer; }
   button:disabled { opacity: .5; cursor: progress; }
+  /* The Search page draws its own clear button; hide WebKit's native one. */
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
 }

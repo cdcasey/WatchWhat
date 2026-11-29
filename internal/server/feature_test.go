@@ -16,6 +16,19 @@ const searchJSON = `{"results":[
 
 // ---- 4.4 search ----
 
+func TestSearchPageHasClearButton(t *testing.T) {
+	h := newHarness(t)
+	body := h.get("/search").Body.String()
+	mustContain(t, body,
+		`id="search-q"`,
+		`hx-sync="this:replace"`,
+		`<button id="search-clear" type="button" aria-label="Clear search"`,
+		`peer-placeholder-shown:hidden`,
+		`htmx:abort`,
+		`Escape`,
+	)
+}
+
 func TestSearchEmptyQueryNoTMDBCall(t *testing.T) {
 	h := newHarness(t)
 	for _, q := range []string{"", "   "} {
