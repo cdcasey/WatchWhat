@@ -35,9 +35,30 @@ type Item struct {
 	Runtime    int
 	WatchedAt  *time.Time // movies
 	Progress   Progress
+	Providers  []Provider // configured region, by display priority
 }
 
 func (i Item) IsTV() bool { return i.Type == "tv" }
+
+// Provider is a streaming service offering an item. Kind is one of the
+// tmdb.Kind* values (flatrate, free, ads, rent, buy).
+type Provider struct {
+	ID       int64
+	Name     string
+	LogoPath string
+	Kind     string
+}
+
+// ProvidersOf returns the item's providers of the given kinds, in display order.
+func (i Item) ProvidersOf(kinds ...string) []Provider {
+	var out []Provider
+	for _, p := range i.Providers {
+		if slices.Contains(kinds, p.Kind) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
 
 // Today is the server-local date used for "aired" comparisons.
 func Today(now time.Time) string { return now.Format(time.DateOnly) }
@@ -93,6 +114,13 @@ func (s *Service) build(ctx context.Context, r store.GetItemRow, now time.Time) 
 	if r.WatchedAt.Valid {
 		t := time.Unix(r.WatchedAt.Int64, 0).In(now.Location())
 		it.WatchedAt = &t
+	}
+	ps, err := s.Q.ListMediaProviders(ctx, r.ID)
+	if err != nil {
+		return Item{}, fmt.Errorf("providers %d: %w", r.ID, err)
+	}
+	for _, p := range ps {
+		it.Providers = append(it.Providers, Provider{ID: p.ProviderID, Name: p.Name, LogoPath: p.LogoPath.String, Kind: p.Kind})
 	}
 	return it, nil
 }

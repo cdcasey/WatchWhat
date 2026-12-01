@@ -39,6 +39,10 @@ templ Base(m Meta, content templ.Component) {
 			<main id="main" class="mx-auto max-w-6xl px-4 py-4">
 				@content
 			</main>
+			// Cards show streaming logos on most pages; TMDB's terms require crediting JustWatch for that data.
+			<footer class="mx-auto max-w-6xl px-4 pb-6 text-xs text-muted">
+				Streaming availability from <a href="https://www.justwatch.com" target="_blank" rel="noopener" class="underline hover:text-fg">JustWatch</a> via TMDB.
+			</footer>
 			@Toasts()
 		</body>
 	</html>

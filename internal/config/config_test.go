@@ -12,7 +12,7 @@ func TestDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Addr != ":8080" || c.DBPath != "/data/watchwhat.db" || c.TMDBLanguage != "en-US" || c.Location.String() != "UTC" {
+	if c.Addr != ":8080" || c.DBPath != "/data/watchwhat.db" || c.TMDBLanguage != "en-US" || c.TMDBRegion != "US" || c.Location.String() != "UTC" {
 		t.Fatalf("unexpected defaults: %+v", c)
 	}
 }
@@ -20,12 +20,12 @@ func TestDefaults(t *testing.T) {
 func TestOverrides(t *testing.T) {
 	c, err := Load(env(map[string]string{
 		"WATCHWHAT_TMDB_TOKEN": "tok", "WATCHWHAT_ADDR": ":9000", "WATCHWHAT_DB_PATH": "/tmp/x.db",
-		"WATCHWHAT_TMDB_LANGUAGE": "de-DE", "TZ": "America/Chicago",
+		"WATCHWHAT_TMDB_LANGUAGE": "de-DE", "WATCHWHAT_TMDB_REGION": "de", "TZ": "America/Chicago",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Addr != ":9000" || c.DBPath != "/tmp/x.db" || c.TMDBLanguage != "de-DE" || c.Location.String() != "America/Chicago" {
+	if c.Addr != ":9000" || c.DBPath != "/tmp/x.db" || c.TMDBLanguage != "de-DE" || c.TMDBRegion != "DE" || c.Location.String() != "America/Chicago" {
 		t.Fatalf("overrides not applied: %+v", c)
 	}
 }
@@ -39,5 +39,13 @@ func TestMissingToken(t *testing.T) {
 func TestBadTZ(t *testing.T) {
 	if _, err := Load(env(map[string]string{"WATCHWHAT_TMDB_TOKEN": "t", "TZ": "Nowhere/Land"})); err == nil {
 		t.Fatal("want error for invalid TZ")
+	}
+}
+
+func TestBadRegion(t *testing.T) {
+	for _, r := range []string{"USA", "U", "1A", "en-US"} {
+		if _, err := Load(env(map[string]string{"WATCHWHAT_TMDB_TOKEN": "t", "WATCHWHAT_TMDB_REGION": r})); err == nil {
+			t.Errorf("%q: want error", r)
+		}
 	}
 }

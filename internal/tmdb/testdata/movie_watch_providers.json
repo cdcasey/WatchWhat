@@ -1,0 +1,27 @@
+{
+  "id": 949,
+  "title": "Heat",
+  "status": "Released",
+  "release_date": "1995-12-15",
+  "runtime": 170,
+  "overview": "A group of high-end professional thieves...",
+  "poster_path": "/heat.jpg",
+  "watch/providers": {
+    "results": {
+      "CA": {
+        "link": "https://www.themoviedb.org/movie/949-heat/watch?locale=CA",
+        "flatrate": [{"logo_path": "/crave.jpg", "provider_id": 230, "provider_name": "Crave", "display_priority": 4}]
+      },
+      "US": {
+        "link": "https://www.themoviedb.org/movie/949-heat/watch?locale=US",
+        "flatrate": [
+          {"logo_path": "/max.jpg", "provider_id": 1899, "provider_name": "Max", "display_priority": 9},
+          {"logo_path": "/netflix.jpg", "provider_id": 8, "provider_name": "Netflix", "display_priority": 0}
+        ],
+        "ads": [{"logo_path": "/tubi.jpg", "provider_id": 73, "provider_name": "Tubi TV", "display_priority": 30}],
+        "rent": [{"logo_path": "/apple.jpg", "provider_id": 2, "provider_name": "Apple TV", "display_priority": 4}],
+        "buy": [{"logo_path": "/apple.jpg", "provider_id": 2, "provider_name": "Apple TV", "display_priority": 4}]
+      }
+    }
+  }
+}

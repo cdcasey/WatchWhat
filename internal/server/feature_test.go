@@ -1,12 +1,14 @@
 package server_test
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/chriscasey/watchwhat/internal/tmdb"
 	"github.com/chriscasey/watchwhat/internal/tmdb/tmdbtest"
 )
 
@@ -446,4 +448,54 @@ func TestContinueWatchingLimit(t *testing.T) {
 	}
 	mustContain(t, cont, `title="Show10"`)
 	mustNotContain(t, cont, `title="Show1"`, `title="Show2"`)
+}
+
+// ---- streaming providers ----
+
+func TestProvidersOnCardAndDetail(t *testing.T) {
+	h := newHarness(t)
+	h.fake.Movies[7] = &tmdbtest.Movie{ID: 7, Title: "Heat", Status: "Released", Providers: map[string][]tmdb.Provider{"US": {
+		{ID: 8, Name: "Netflix", LogoPath: "/netflix.jpg", Kind: "flatrate"},
+		{ID: 73, Name: "Tubi TV", LogoPath: "/tubi.jpg", Kind: "ads", DisplayPriority: 2},
+		{ID: 2, Name: "Apple TV", LogoPath: "/apple.jpg", Kind: "rent", DisplayPriority: 3},
+		{ID: 3, Name: "Google Play Movies", Kind: "buy", DisplayPriority: 4},
+	}}}
+	id, err := h.app.Catalog.Add(context.Background(), "movie", 7, "watching")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Cards: subscription logos only.
+	card := h.get("/watching").Body.String()
+	mustContain(t, card, `aria-label="Streaming on"`, `src="https://image.tmdb.org/t/p/w92/netflix.jpg" alt="Netflix"`, "https://www.justwatch.com")
+	mustNotContain(t, card, "/apple.jpg", "/tubi.jpg", "Google Play Movies", "Where to watch")
+
+	// Detail: every kind, grouped, with attribution.
+	detail := h.get("/media/" + itoa(id)).Body.String()
+	mustContain(t, detail, "Where to watch", ">Stream</h3>", ">Free</h3>", ">Rent</h3>", ">Buy</h3>",
+		"Netflix", "Tubi TV", "Apple TV", "Google Play Movies", "/apple.jpg", "Availability data from")
+	if !strings.Contains(detail, `title="Google Play Movies"`) || !strings.Contains(detail, ">G</span>") {
+		t.Fatal("logo-less provider should fall back to its initial")
+	}
+}
+
+func TestNoProvidersRendersNothing(t *testing.T) {
+	h := newHarness(t)
+	id := h.addMovie(7, "Obscure", "watching")
+	card := h.get("/watching").Body.String()
+	mustNotContain(t, card, `aria-label="Streaming on"`)
+	detail := h.hx(http.MethodGet, "/media/"+itoa(id), nil).Body.String()
+	mustNotContain(t, detail, "Where to watch", "Availability data from")
+}
+
+func TestDetailRefreshUpdatesProviders(t *testing.T) {
+	h := newHarness(t)
+	h.fake.Movies[7] = &tmdbtest.Movie{ID: 7, Title: "Heat", Providers: map[string][]tmdb.Provider{"US": {{ID: 8, Name: "Netflix", Kind: "flatrate"}}}}
+	id, _ := h.app.Catalog.Add(context.Background(), "movie", 7, "watching")
+	h.fake.Set(func(f *tmdbtest.Fake) {
+		f.Movies[7].Providers = map[string][]tmdb.Provider{"US": {{ID: 1899, Name: "Max", Kind: "flatrate"}}}
+	})
+	body := h.hx(http.MethodPost, "/media/"+itoa(id)+"/refresh", nil).Body.String()
+	mustContain(t, body, "Max")
+	mustNotContain(t, body, "Netflix")
 }

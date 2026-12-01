@@ -55,6 +55,82 @@ func TestMovie(t *testing.T) {
 	}
 }
 
+// The fixture mirrors TMDB's documented watch/providers shape, independent of the fake.
+func TestMovieProvidersFixture(t *testing.T) {
+	b, err := os.ReadFile("testdata/movie_watch_providers.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var gotQuery string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotQuery = r.URL.Query().Get("append_to_response")
+		w.Write(b)
+	}))
+	defer srv.Close()
+	c := tmdb.New("t", "")
+	c.BaseURL = srv.URL
+	m, err := c.Movie(context.Background(), 949)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotQuery != "watch/providers" {
+		t.Fatalf("append_to_response=%q", gotQuery)
+	}
+	want := []tmdb.Provider{
+		{ID: 1899, Name: "Max", LogoPath: "/max.jpg", Kind: "flatrate", DisplayPriority: 9},
+		{ID: 8, Name: "Netflix", LogoPath: "/netflix.jpg", Kind: "flatrate", DisplayPriority: 0},
+		{ID: 73, Name: "Tubi TV", LogoPath: "/tubi.jpg", Kind: "ads", DisplayPriority: 30},
+		{ID: 2, Name: "Apple TV", LogoPath: "/apple.jpg", Kind: "rent", DisplayPriority: 4},
+		{ID: 2, Name: "Apple TV", LogoPath: "/apple.jpg", Kind: "buy", DisplayPriority: 4},
+	}
+	if len(m.Providers) != len(want) {
+		t.Fatalf("got %+v", m.Providers)
+	}
+	for i := range want {
+		if m.Providers[i] != want[i] {
+			t.Errorf("[%d] got %+v want %+v", i, m.Providers[i], want[i])
+		}
+	}
+
+	c.Region = "CA"
+	if m, err = c.Movie(context.Background(), 949); err != nil || len(m.Providers) != 1 || m.Providers[0].Name != "Crave" {
+		t.Fatalf("CA: %+v %v", m, err)
+	}
+	c.Region = "GB"
+	if m, err = c.Movie(context.Background(), 949); err != nil || m.Providers == nil || len(m.Providers) != 0 {
+		t.Fatalf("GB: want empty non-nil, got %#v %v", m.Providers, err)
+	}
+}
+
+func TestProvidersMissingKeyIsNil(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"id":1,"title":"x"}`))
+	}))
+	defer srv.Close()
+	c := tmdb.New("t", "")
+	c.BaseURL = srv.URL
+	m, err := c.Movie(context.Background(), 1)
+	if err != nil || m.Providers != nil {
+		t.Fatalf("want nil providers, got %#v %v", m.Providers, err)
+	}
+}
+
+func TestShowProvidersOnBaseRequest(t *testing.T) {
+	f := tmdbtest.New(t)
+	f.Shows[1] = &tmdbtest.Show{ID: 1, Name: "S", Episodes: []tmdbtest.Episode{{ID: 10, Season: 1, Number: 1}},
+		Providers: map[string][]tmdb.Provider{"US": {{ID: 8, Name: "Netflix", LogoPath: "/n.jpg", Kind: "flatrate"}}}}
+	s, err := f.Client().Show(context.Background(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Providers) != 1 || s.Providers[0].Name != "Netflix" || s.Providers[0].Kind != "flatrate" {
+		t.Fatalf("%+v", s.Providers)
+	}
+	if f.Calls() != 2 || !strings.Contains(f.Requests[0], "append_to_response=watch%2Fproviders") {
+		t.Fatalf("providers should ride on the base request: %v", f.Requests)
+	}
+}
+
 func TestShowChunksSeasons(t *testing.T) {
 	f := tmdbtest.New(t)
 	show := &tmdbtest.Show{ID: 1, Name: "Long Runner", Status: "Returning Series"}
@@ -143,6 +219,12 @@ func TestErrors(t *testing.T) {
 	f.Close()
 	if _, err := c.Search(context.Background(), "x"); !errors.Is(err, tmdb.ErrUnavailable) {
 		t.Fatalf("network: want ErrUnavailable, got %v", err)
+	}
+}
+
+func TestLogoURL(t *testing.T) {
+	if got := tmdb.LogoURL("/n.jpg"); got != "https://image.tmdb.org/t/p/w92/n.jpg" {
+		t.Fatal(got)
 	}
 }
 

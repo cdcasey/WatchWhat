@@ -61,7 +61,9 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	now := func() time.Time { return time.Now().In(cfg.Location) }
-	app := server.New(cfg, database, tmdb.New(cfg.TMDBToken, cfg.TMDBLanguage), log, now, assets)
+	tc := tmdb.New(cfg.TMDBToken, cfg.TMDBLanguage)
+	tc.Region = cfg.TMDBRegion
+	app := server.New(cfg, database, tc, log, now, assets)
 
 	refresher := &catalog.Refresher{Svc: app.Catalog, Log: log}
 	refreshDone := make(chan struct{})
@@ -77,7 +79,7 @@ func run(log *slog.Logger) error {
 	}
 	errc := make(chan error, 1)
 	go func() {
-		log.Info("listening", "addr", cfg.Addr, "db", cfg.DBPath, "tz", cfg.Location.String())
+		log.Info("listening", "addr", cfg.Addr, "db", cfg.DBPath, "tz", cfg.Location.String(), "region", cfg.TMDBRegion)
 		errc <- srv.ListenAndServe()
 	}()
 

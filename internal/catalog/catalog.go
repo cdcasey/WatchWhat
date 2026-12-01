@@ -59,7 +59,8 @@ func (s *Service) Add(ctx context.Context, mediaType string, tmdbID int64, statu
 }
 
 // Refresh re-fetches TMDB metadata for a catalog item. Episodes are upserted
-// and never deleted, so watch history survives upstream removals.
+// and never deleted, so watch history survives upstream removals. Watch
+// providers are replaced wholesale.
 func (s *Service) Refresh(ctx context.Context, mediaID int64) error {
 	m, err := s.Q.GetMedia(ctx, mediaID)
 	if err != nil {
@@ -105,11 +106,15 @@ func (s *Service) fetch(ctx context.Context, mediaType string, tmdbID int64) (fe
 func (s *Service) write(ctx context.Context, q *store.Queries, f fetched, now int64) (int64, error) {
 	if f.movie != nil {
 		m := f.movie
-		return q.UpsertMedia(ctx, store.UpsertMediaParams{
+		id, err := q.UpsertMedia(ctx, store.UpsertMediaParams{
 			TmdbID: m.ID, MediaType: "movie", Title: m.Title, Overview: m.Overview,
 			PosterPath: nstr(m.PosterPath), ReleaseDate: nstr(m.ReleaseDate), TmdbStatus: nstr(m.Status),
 			RuntimeMinutes: nint(m.Runtime), RefreshedAt: now,
 		})
+		if err != nil {
+			return 0, err
+		}
+		return id, writeProviders(ctx, q, id, m.Providers)
 	}
 	sh := f.show
 	id, err := q.UpsertMedia(ctx, store.UpsertMediaParams{
@@ -134,7 +139,27 @@ func (s *Service) write(ctx context.Context, q *store.Queries, f fetched, now in
 			}
 		}
 	}
-	return id, nil
+	return id, writeProviders(ctx, q, id, sh.Providers)
+}
+
+// writeProviders replaces an item's providers. nil means TMDB sent no
+// watch/providers data, so the stored set is left alone rather than wiped.
+func writeProviders(ctx context.Context, q *store.Queries, mediaID int64, ps []tmdb.Provider) error {
+	if ps == nil {
+		return nil
+	}
+	if err := q.DeleteMediaProviders(ctx, mediaID); err != nil {
+		return fmt.Errorf("providers: %w", err)
+	}
+	for _, p := range ps {
+		if err := q.InsertMediaProvider(ctx, store.InsertMediaProviderParams{
+			MediaID: mediaID, ProviderID: p.ID, Name: p.Name, LogoPath: nstr(p.LogoPath),
+			Kind: p.Kind, DisplayPriority: int64(p.DisplayPriority),
+		}); err != nil {
+			return fmt.Errorf("provider %d/%s: %w", p.ID, p.Kind, err)
+		}
+	}
+	return nil
 }
 
 func (s *Service) tx(ctx context.Context, fn func(q *store.Queries) error) error {
