@@ -34,6 +34,8 @@ type Show struct {
 	Episodes   []Episode
 	// ExtraSeasons lists season numbers that have no episodes.
 	ExtraSeasons []int
+	// Providers are served as watch/providers results, keyed by country code.
+	Providers map[string][]tmdb.Provider
 }
 
 type Movie struct {
@@ -43,9 +45,12 @@ type Movie struct {
 	ReleaseDate string
 	PosterPath  string
 	Runtime     int
+	// Providers: see Show.Providers.
+	Providers map[string][]tmdb.Provider
 }
 
-// Fake serves /search/multi, /movie/{id}, /tv/{id} (with append_to_response=season/N).
+// Fake serves /search/multi, /movie/{id}, /tv/{id} (with
+// append_to_response=season/N), and appended watch/providers on both details.
 type Fake struct {
 	*httptest.Server
 
@@ -117,8 +122,12 @@ func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 			notFound(w)
 			return
 		}
-		writeJSON(w, map[string]any{"id": m.ID, "title": m.Title, "status": m.Status, "release_date": m.ReleaseDate,
-			"poster_path": nullable(m.PosterPath), "runtime": m.Runtime, "overview": "A movie."})
+		out := map[string]any{"id": m.ID, "title": m.Title, "status": m.Status, "release_date": m.ReleaseDate,
+			"poster_path": nullable(m.PosterPath), "runtime": m.Runtime, "overview": "A movie."}
+		if appends(r.URL.Query().Get("append_to_response"), "watch/providers") {
+			out["watch/providers"] = providersJSON(m.Providers)
+		}
+		writeJSON(w, out)
 	case len(parts) == 2 && parts[0] == "tv":
 		id, _ := strconv.ParseInt(parts[1], 10, 64)
 		s, ok := f.Shows[id]
@@ -165,6 +174,10 @@ func (s *Show) response(appendTo string) map[string]any {
 		panic("append_to_response over TMDB limit: " + strconv.Itoa(len(keys)))
 	}
 	for _, k := range keys {
+		if k == "watch/providers" {
+			out[k] = providersJSON(s.Providers)
+			continue
+		}
 		var n int
 		if _, err := fmt.Sscanf(k, "season/%d", &n); err != nil {
 			continue
@@ -190,6 +203,31 @@ func (s *Show) response(appendTo string) map[string]any {
 		out[k] = map[string]any{"season_number": n, "episodes": eps}
 	}
 	return out
+}
+
+func appends(appendTo, key string) bool {
+	for _, k := range strings.Split(appendTo, ",") {
+		if k == key {
+			return true
+		}
+	}
+	return false
+}
+
+// providersJSON renders TMDB's watch/providers shape: results by country, each
+// with a link and one array per kind. Kinds with no providers are omitted, as TMDB does.
+func providersJSON(byRegion map[string][]tmdb.Provider) map[string]any {
+	results := map[string]any{}
+	for region, ps := range byRegion {
+		entry := map[string]any{"link": "https://www.themoviedb.org/watch?locale=" + region}
+		for _, p := range ps {
+			list, _ := entry[p.Kind].([]map[string]any)
+			entry[p.Kind] = append(list, map[string]any{"provider_id": p.ID, "provider_name": p.Name,
+				"logo_path": p.LogoPath, "display_priority": p.DisplayPriority})
+		}
+		results[region] = entry
+	}
+	return map[string]any{"results": results}
 }
 
 func nullable(s string) any {

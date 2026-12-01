@@ -31,7 +31,9 @@ type Client struct {
 	BaseURL  string
 	Token    string
 	Language string
-	HTTP     *http.Client
+	// Region is the ISO 3166-1 country whose watch providers are kept.
+	Region string
+	HTTP   *http.Client
 	// Sleep waits between a 429 and its retry; overridable in tests.
 	Sleep func(ctx context.Context, d time.Duration) error
 }
@@ -41,6 +43,7 @@ func New(token, language string) *Client {
 		BaseURL:  DefaultBaseURL,
 		Token:    token,
 		Language: language,
+		Region:   DefaultRegion,
 		HTTP:     &http.Client{Timeout: 10 * time.Second},
 		Sleep:    sleepCtx,
 	}
@@ -170,13 +173,22 @@ type Movie struct {
 	ReleaseDate string `json:"release_date"`
 	Status      string `json:"status"`
 	Runtime     int    `json:"runtime"`
+	// Providers are the Client.Region watch providers. nil means TMDB sent no
+	// watch/providers data at all; empty means none in the region.
+	Providers []Provider `json:"-"`
 }
 
+// Movie fetches /movie/{id} with its watch providers appended.
 func (c *Client) Movie(ctx context.Context, id int64) (*Movie, error) {
-	var m Movie
-	if err := c.get(ctx, fmt.Sprintf("/movie/%d", id), nil, &m); err != nil {
+	var resp struct {
+		Movie
+		WatchProviders *watchProviders `json:"watch/providers"`
+	}
+	if err := c.get(ctx, fmt.Sprintf("/movie/%d", id), appendProviders(), &resp); err != nil {
 		return nil, err
 	}
+	m := resp.Movie
+	m.Providers = resp.WatchProviders.forRegion(c.region())
 	return &m, nil
 }
 
@@ -203,6 +215,8 @@ type Show struct {
 	Status         string   `json:"status"`
 	EpisodeRunTime []int    `json:"episode_run_time"`
 	Seasons        []Season `json:"-"`
+	// Providers: see Movie.Providers.
+	Providers []Provider `json:"-"`
 }
 
 // Runtime is the show's typical episode runtime, or 0 if unknown.
@@ -216,20 +230,22 @@ func (s *Show) Runtime() int {
 // appendLimit is TMDB's maximum number of append_to_response items.
 const appendLimit = 20
 
-// Show fetches /tv/{id} and then every listed season (including season 0)
-// via append_to_response, 20 seasons per request.
+// Show fetches /tv/{id} with its watch providers appended, and then every
+// listed season (including season 0) via append_to_response, 20 seasons per request.
 func (c *Client) Show(ctx context.Context, id int64) (*Show, error) {
 	var base struct {
 		Show
 		Seasons []struct {
 			SeasonNumber int `json:"season_number"`
 		} `json:"seasons"`
+		WatchProviders *watchProviders `json:"watch/providers"`
 	}
 	path := fmt.Sprintf("/tv/%d", id)
-	if err := c.get(ctx, path, nil, &base); err != nil {
+	if err := c.get(ctx, path, appendProviders(), &base); err != nil {
 		return nil, err
 	}
 	show := base.Show
+	show.Providers = base.WatchProviders.forRegion(c.region())
 	nums := make([]int, 0, len(base.Seasons))
 	for _, s := range base.Seasons {
 		nums = append(nums, s.SeasonNumber)
@@ -260,6 +276,77 @@ func (c *Client) Show(ctx context.Context, id int64) (*Show, error) {
 	return &show, nil
 }
 
+// DefaultRegion is used when Client.Region is empty.
+const DefaultRegion = "US"
+
+// Watch provider kinds, as TMDB names them in watch/providers results.
+const (
+	KindFlatrate = "flatrate" // included with a subscription
+	KindFree     = "free"
+	KindAds      = "ads" // free with ads
+	KindRent     = "rent"
+	KindBuy      = "buy"
+)
+
+// Provider is one service offering a title in one way (kind) in one region.
+// TMDB sources this data from JustWatch, which must be credited where shown.
+type Provider struct {
+	ID              int64
+	Name            string
+	LogoPath        string
+	Kind            string
+	DisplayPriority int
+}
+
+type providerJSON struct {
+	ProviderID      int64  `json:"provider_id"`
+	ProviderName    string `json:"provider_name"`
+	LogoPath        string `json:"logo_path"`
+	DisplayPriority int    `json:"display_priority"`
+}
+
+type regionProviders struct {
+	Flatrate []providerJSON `json:"flatrate"`
+	Free     []providerJSON `json:"free"`
+	Ads      []providerJSON `json:"ads"`
+	Rent     []providerJSON `json:"rent"`
+	Buy      []providerJSON `json:"buy"`
+}
+
+// watchProviders is the watch/providers payload: results keyed by country code.
+type watchProviders struct {
+	Results map[string]regionProviders `json:"results"`
+}
+
+// forRegion flattens one region's providers. It returns nil only when w is nil
+// (no watch/providers key in the response), and an empty slice when the
+// region has no providers.
+func (w *watchProviders) forRegion(region string) []Provider {
+	if w == nil {
+		return nil
+	}
+	out := []Provider{}
+	r := w.Results[region]
+	for _, g := range []struct {
+		kind string
+		ps   []providerJSON
+	}{{KindFlatrate, r.Flatrate}, {KindFree, r.Free}, {KindAds, r.Ads}, {KindRent, r.Rent}, {KindBuy, r.Buy}} {
+		for _, p := range g.ps {
+			out = append(out, Provider{ID: p.ProviderID, Name: p.ProviderName, LogoPath: p.LogoPath, Kind: g.kind, DisplayPriority: p.DisplayPriority})
+		}
+	}
+	return out
+}
+
+func appendProviders() url.Values { return url.Values{"append_to_response": {"watch/providers"}} }
+
+func (c *Client) region() string {
+	if c.Region == "" {
+		return DefaultRegion
+	}
+	return c.Region
+}
+
 // PosterURL builds a TMDB image CDN URL. size is w92, w185, or w342.
 func PosterURL(path, size string) string {
 	if path == "" {
@@ -267,3 +354,6 @@ func PosterURL(path, size string) string {
 	}
 	return "https://image.tmdb.org/t/p/" + size + path
 }
+
+// LogoURL builds a TMDB image CDN URL for a provider logo (w92, for 2x at ~40px).
+func LogoURL(path string) string { return PosterURL(path, "w92") }

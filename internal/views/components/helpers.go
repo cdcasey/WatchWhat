@@ -59,6 +59,14 @@ func vals(kv ...string) string {
 	return string(b)
 }
 
+// initial is the first letter of a name, for logo placeholders.
+func initial(name string) string {
+	for _, r := range name {
+		return string(r)
+	}
+	return "?"
+}
+
 func mediaURL(id int64) string { return "/media/" + itoa(id) }
 
 func pct(watched, aired int) string {

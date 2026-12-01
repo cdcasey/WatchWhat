@@ -10,6 +10,7 @@ A private, self-hosted tracker for the TV shows and movies a household is watchi
 | `WATCHWHAT_ADDR` | `:8080` | Listen address. |
 | `WATCHWHAT_DB_PATH` | `/data/watchwhat.db` | SQLite database file. WAL mode, so `-wal`/`-shm` files live next to it. |
 | `WATCHWHAT_TMDB_LANGUAGE` | `en-US` | TMDB metadata language. |
+| `WATCHWHAT_TMDB_REGION` | `US` | Two-letter country code for streaming providers ("where to watch", data from JustWatch). Startup fails on an invalid code. |
 | `TZ` | `UTC` | Defines "today" for Today's Lineup, air dates, and stale detection. Zone data is embedded in the binary. |
 | `WATCHWHAT_DEBUG` | unset | Any value enables per-request debug logging. |
 

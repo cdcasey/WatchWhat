@@ -236,6 +236,7 @@ templ DetailContent(d Detail) {
 		if it.Overview != "" {
 			<p class="max-w-prose text-sm leading-relaxed text-muted">{ it.Overview }</p>
 		}
+		@components.WhereToWatch(it)
 		if it.IsTV() {
 			<div class="flex flex-col gap-3">
 				for _, s := range d.Seasons {

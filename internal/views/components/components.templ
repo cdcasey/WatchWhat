@@ -27,6 +27,61 @@ templ Poster(path, title string, small bool) {
 	</div>
 }
 
+// providerLogo is a provider's logo, or its initial when TMDB has no logo.
+// alt is empty when the name is shown next to it.
+templ providerLogo(p tracking.Provider, alt string) {
+	if p.LogoPath != "" {
+		<img src={ tmdb.LogoURL(p.LogoPath) } alt={ alt } title={ p.Name } loading="lazy" class="size-6 shrink-0 rounded-md bg-surface-2 object-cover"/>
+	} else {
+		<span title={ p.Name } aria-label={ alt } class="flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-2 text-[10px] font-semibold">{ initial(p.Name) }</span>
+	}
+}
+
+// ProviderLogos is the compact row of subscription services shown on cards.
+templ ProviderLogos(ps []tracking.Provider) {
+	<ul class="flex flex-wrap items-center gap-1" aria-label="Streaming on">
+		for _, p := range ps {
+			<li>
+				@providerLogo(p, p.Name)
+			</li>
+		}
+	</ul>
+}
+
+// WhereToWatch lists every provider kind on the detail page. Items with no
+// providers in the region render nothing.
+templ WhereToWatch(it tracking.Item) {
+	if len(it.Providers) > 0 {
+		<section aria-labelledby="where-to-watch" class="flex flex-col gap-3 rounded-xl bg-surface p-4">
+			<h2 id="where-to-watch" class="font-semibold">Where to watch</h2>
+			@providerGroup("Stream", it.ProvidersOf(tmdb.KindFlatrate))
+			@providerGroup("Free", it.ProvidersOf(tmdb.KindFree, tmdb.KindAds))
+			@providerGroup("Rent", it.ProvidersOf(tmdb.KindRent))
+			@providerGroup("Buy", it.ProvidersOf(tmdb.KindBuy))
+			<p class="text-xs text-muted">
+				Availability data from
+				<a href="https://www.justwatch.com" target="_blank" rel="noopener" class="underline hover:text-fg">JustWatch</a>.
+			</p>
+		</section>
+	}
+}
+
+templ providerGroup(label string, ps []tracking.Provider) {
+	if len(ps) > 0 {
+		<div class="flex flex-col gap-1.5">
+			<h3 class="text-xs font-medium uppercase tracking-wide text-muted">{ label }</h3>
+			<ul class="flex flex-wrap gap-2">
+				for _, p := range ps {
+					<li class="flex items-center gap-1.5 rounded-lg bg-surface-2 py-1 pl-1 pr-2.5 text-xs">
+						@providerLogo(p, "")
+						{ p.Name }
+					</li>
+				}
+			</ul>
+		</div>
+	}
+}
+
 templ StaleBadge(days int) {
 	<span class="inline-flex w-fit items-center gap-1 rounded-full bg-stale/15 px-2 py-0.5 text-xs font-medium text-stale" title="No activity recently">
 		Stale · { itoa(days) } days
@@ -98,6 +153,9 @@ templ MediaCard(it tracking.Item, listCtx string, undo int64) {
 				{ TypeLabel(it.Type) }
 			</p>
 		</div>
+		if ps := it.ProvidersOf(tmdb.KindFlatrate); len(ps) > 0 {
+			@ProviderLogos(ps)
+		}
 		if it.Progress.Stale {
 			@StaleBadge(it.Progress.DaysIdle)
 		}

@@ -24,6 +24,15 @@ type EpisodeWatch struct {
 	WatchedAt int64
 }
 
+type MediaProvider struct {
+	MediaID         int64
+	ProviderID      int64
+	Name            string
+	LogoPath        sql.NullString
+	Kind            string
+	DisplayPriority int64
+}
+
 type Medium struct {
 	ID             int64
 	TmdbID         int64

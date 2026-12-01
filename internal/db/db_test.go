@@ -62,9 +62,10 @@ func TestCascadeDelete(t *testing.T) {
 	exec(`INSERT INTO episodes (id, media_id, tmdb_id, season_number, episode_number) VALUES (10, 1, 1000, 1, 1)`)
 	exec(`INSERT INTO episode_watches (episode_id, watched_at) VALUES (10, 0)`)
 	exec(`INSERT INTO weekly_schedule (weekday, media_id, position) VALUES (2, 1, 1)`)
+	exec(`INSERT INTO media_providers (media_id, provider_id, name, kind) VALUES (1, 8, 'Netflix', 'flatrate')`)
 	exec(`DELETE FROM media WHERE id = 1`)
 
-	for _, tbl := range []string{"tracking", "episodes", "episode_watches", "weekly_schedule"} {
+	for _, tbl := range []string{"tracking", "episodes", "episode_watches", "weekly_schedule", "media_providers"} {
 		var n int
 		if err := d.QueryRow("SELECT COUNT(*) FROM " + tbl).Scan(&n); err != nil {
 			t.Fatal(err)
