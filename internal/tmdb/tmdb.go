@@ -346,14 +346,3 @@ func (c *Client) region() string {
 	}
 	return c.Region
 }
-
-// PosterURL builds a TMDB image CDN URL. size is w92, w185, or w342.
-func PosterURL(path, size string) string {
-	if path == "" {
-		return ""
-	}
-	return "https://image.tmdb.org/t/p/" + size + path
-}
-
-// LogoURL builds a TMDB image CDN URL for a provider logo (w92, for 2x at ~40px).
-func LogoURL(path string) string { return PosterURL(path, "w92") }

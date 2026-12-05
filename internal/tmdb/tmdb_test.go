@@ -221,18 +221,3 @@ func TestErrors(t *testing.T) {
 		t.Fatalf("network: want ErrUnavailable, got %v", err)
 	}
 }
-
-func TestLogoURL(t *testing.T) {
-	if got := tmdb.LogoURL("/n.jpg"); got != "https://image.tmdb.org/t/p/w92/n.jpg" {
-		t.Fatal(got)
-	}
-}
-
-func TestPosterURL(t *testing.T) {
-	if got := tmdb.PosterURL("/a.jpg", "w185"); got != "https://image.tmdb.org/t/p/w185/a.jpg" {
-		t.Fatal(got)
-	}
-	if tmdb.PosterURL("", "w185") != "" {
-		t.Fatal("empty path should give empty URL")
-	}
-}

@@ -25,12 +25,13 @@ var chicago, _ = time.LoadLocation("America/Chicago")
 var tuesday = time.Date(2024, 6, 18, 20, 0, 0, 0, chicago)
 
 type harness struct {
-	t    *testing.T
-	app  *server.App
-	h    http.Handler
-	fake *tmdbtest.Fake
-	now  time.Time
-	logs *bytes.Buffer
+	t      *testing.T
+	app    *server.App
+	h      http.Handler
+	fake   *tmdbtest.Fake
+	images *tmdbtest.Images
+	now    time.Time
+	logs   *bytes.Buffer
 }
 
 func newHarness(t *testing.T) *harness {
@@ -43,8 +44,11 @@ func newHarness(t *testing.T) *harness {
 	}
 	h := &harness{t: t, fake: fake, now: tuesday, logs: &bytes.Buffer{}}
 	log := slog.New(slog.NewTextHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	cfg := config.Config{Location: chicago, TMDBToken: "test-token"}
+	cfg := config.Config{Location: chicago, TMDBToken: "test-token", PosterDir: t.TempDir()}
 	h.app = server.New(cfg, d, fake.Client(), log, func() time.Time { return h.now }, assets)
+	h.images = tmdbtest.NewImages(t)
+	h.app.Posters.BaseURL = h.images.URL
+	t.Cleanup(h.app.Posters.Wait) // runs before the temp dir and image server are torn down
 	h.h = h.app.Handler()
 	return h
 }

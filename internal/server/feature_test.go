@@ -52,7 +52,7 @@ func TestSearchShowsStatusAndDoesNotPersist(t *testing.T) {
 	if rec.Code != 200 || isDocument(body) {
 		t.Fatalf("%d doc=%v", rec.Code, isDocument(body))
 	}
-	mustContain(t, body, "Shōgun", "2024", "Shogun Assassin", `hx-post="/media"`, "https://image.tmdb.org/t/p/w92/s.jpg")
+	mustContain(t, body, "Shōgun", "2024", "Shogun Assassin", `hx-post="/media"`, `src="/posters/w92/s.jpg"`)
 	if h.count(`SELECT COUNT(*) FROM media`) != 0 {
 		t.Fatal("search persisted results")
 	}
@@ -467,7 +467,7 @@ func TestProvidersOnCardAndDetail(t *testing.T) {
 
 	// Cards: subscription logos only.
 	card := h.get("/watching").Body.String()
-	mustContain(t, card, `aria-label="Streaming on"`, `src="https://image.tmdb.org/t/p/w92/netflix.jpg" alt="Netflix"`, "https://www.justwatch.com")
+	mustContain(t, card, `aria-label="Streaming on"`, `src="/posters/w92/netflix.jpg" alt="Netflix"`, "https://www.justwatch.com")
 	mustNotContain(t, card, "/apple.jpg", "/tubi.jpg", "Google Play Movies", "Where to watch")
 
 	// Detail: every kind, grouped, with attribution.

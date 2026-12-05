@@ -23,6 +23,9 @@ type Service struct {
 	Q    *store.Queries
 	TMDB TMDB
 	Now  func() time.Time
+	// Warm, if set, is called after an item is written with the TMDB image
+	// paths its views show (poster, provider logos). It must not block.
+	Warm func(posterPath string, logoPaths []string)
 }
 
 var ErrInvalid = errors.New("invalid input")
@@ -55,6 +58,9 @@ func (s *Service) Add(ctx context.Context, mediaType string, tmdbID int64, statu
 		}
 		return q.InsertTracking(ctx, store.InsertTrackingParams{MediaID: id, Status: status, StatusChangedAt: now, AddedAt: now})
 	})
+	if err == nil {
+		s.warm(f)
+	}
 	return id, err
 }
 
@@ -70,10 +76,14 @@ func (s *Service) Refresh(ctx context.Context, mediaID int64) error {
 	if err != nil {
 		return err
 	}
-	return s.tx(ctx, func(q *store.Queries) error {
+	err = s.tx(ctx, func(q *store.Queries) error {
 		_, err := s.write(ctx, q, f, s.Now().Unix())
 		return err
 	})
+	if err == nil {
+		s.warm(f)
+	}
+	return err
 }
 
 // Remove deletes an item; episodes, watches, tracking, and schedule rows cascade.
@@ -89,6 +99,28 @@ type fetched struct {
 	mediaType string
 	movie     *tmdb.Movie
 	show      *tmdb.Show
+}
+
+// warm hands the fetched item's image paths to the Warm hook.
+func (s *Service) warm(f fetched) {
+	if s.Warm == nil {
+		return
+	}
+	poster, ps := "", []tmdb.Provider(nil)
+	if f.movie != nil {
+		poster, ps = f.movie.PosterPath, f.movie.Providers
+	} else if f.show != nil {
+		poster, ps = f.show.PosterPath, f.show.Providers
+	}
+	var logos []string
+	seen := map[string]bool{}
+	for _, p := range ps {
+		if p.LogoPath != "" && !seen[p.LogoPath] {
+			seen[p.LogoPath] = true
+			logos = append(logos, p.LogoPath)
+		}
+	}
+	s.Warm(poster, logos)
 }
 
 // fetch runs outside any transaction: no DB lock is held across network I/O.

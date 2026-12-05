@@ -31,6 +31,7 @@ func (a *App) Handler() http.Handler {
 	h("POST /schedule/{day}/{media_id}/move", a.scheduleMove)
 
 	mux.Handle("GET /static/", a.Assets.Handler())
+	mux.Handle("GET /posters/{size}/{file}", a.Posters)
 	mux.Handle("GET /favicon.ico", a.Assets.Alias("favicon.ico"))
 	// iOS home screen / Favorites icon. Safari also probes the -precomposed name.
 	mux.Handle("GET /apple-touch-icon.png", a.Assets.Alias("apple-touch-icon.png"))
