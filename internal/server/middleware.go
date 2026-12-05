@@ -32,7 +32,7 @@ func (a *App) logging(next http.Handler) http.Handler {
 		start := time.Now()
 		sw := &statusWriter{ResponseWriter: w}
 		next.ServeHTTP(sw, r)
-		if strings.HasPrefix(r.URL.Path, "/static/") || r.URL.Path == "/healthz" || r.URL.Path == "/favicon.ico" || strings.HasPrefix(r.URL.Path, "/apple-touch-icon") {
+		if strings.HasPrefix(r.URL.Path, "/static/") || strings.HasPrefix(r.URL.Path, "/posters/") || r.URL.Path == "/healthz" || r.URL.Path == "/favicon.ico" || strings.HasPrefix(r.URL.Path, "/apple-touch-icon") {
 			return
 		}
 		a.Log.Debug("request", "method", r.Method, "path", r.URL.Path, "status", sw.status,
@@ -56,10 +56,10 @@ func (a *App) recoverer(next http.Handler) http.Handler {
 }
 
 // vary marks every dynamic response as varying on HX-Request so caches never
-// serve a fragment for a direct load.
+// serve a fragment for a direct load. Static assets and posters never vary.
 func vary(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !strings.HasPrefix(r.URL.Path, "/static/") {
+		if !strings.HasPrefix(r.URL.Path, "/static/") && !strings.HasPrefix(r.URL.Path, "/posters/") {
 			w.Header().Add("Vary", "HX-Request")
 		}
 		next.ServeHTTP(w, r)

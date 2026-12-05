@@ -79,7 +79,7 @@ func run(log *slog.Logger) error {
 	}
 	errc := make(chan error, 1)
 	go func() {
-		log.Info("listening", "addr", cfg.Addr, "db", cfg.DBPath, "tz", cfg.Location.String(), "region", cfg.TMDBRegion)
+		log.Info("listening", "addr", cfg.Addr, "db", cfg.DBPath, "posters", cfg.PosterDir, "tz", cfg.Location.String(), "region", cfg.TMDBRegion)
 		errc <- srv.ListenAndServe()
 	}()
 

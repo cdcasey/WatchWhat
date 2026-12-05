@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 	_ "time/tzdata" // distroless has no zoneinfo; TZ must resolve from the binary.
@@ -16,6 +17,8 @@ type Config struct {
 	TMDBLanguage string
 	// TMDBRegion is the ISO 3166-1 alpha-2 country whose watch providers are shown.
 	TMDBRegion string
+	// PosterDir holds cached TMDB images. Defaults to "posters" next to DBPath.
+	PosterDir string
 	// Location defines "today" for schedules, air dates, and stale calculation.
 	Location *time.Location
 }
@@ -31,6 +34,7 @@ func Load(getenv func(string) string) (Config, error) {
 		TMDBLanguage: or(getenv("WATCHWHAT_TMDB_LANGUAGE"), "en-US"),
 		TMDBRegion:   strings.ToUpper(strings.TrimSpace(or(getenv("WATCHWHAT_TMDB_REGION"), "US"))),
 	}
+	c.PosterDir = or(getenv("WATCHWHAT_POSTER_DIR"), filepath.Join(filepath.Dir(c.DBPath), "posters"))
 	if c.TMDBToken == "" {
 		return Config{}, ErrMissingToken
 	}

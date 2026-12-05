@@ -1,6 +1,7 @@
 package components
 
 import (
+	"github.com/chriscasey/watchwhat/internal/posters"
 	"github.com/chriscasey/watchwhat/internal/tmdb"
 	"github.com/chriscasey/watchwhat/internal/tracking"
 )
@@ -12,11 +13,11 @@ templ Poster(path, title string, small bool) {
 		<span class="absolute inset-0 flex items-center justify-center p-2 text-center text-xs text-muted">{ title }</span>
 		if path != "" {
 			if small {
-				<img src={ tmdb.PosterURL(path, "w92") } alt="" loading="lazy" class="absolute inset-0 h-full w-full object-cover"/>
+				<img src={ posters.URL(path, "w92") } alt="" loading="lazy" class="absolute inset-0 h-full w-full object-cover"/>
 			} else {
 				<img
-					src={ tmdb.PosterURL(path, "w185") }
-					srcset={ tmdb.PosterURL(path, "w185") + " 185w, " + tmdb.PosterURL(path, "w342") + " 342w" }
+					src={ posters.URL(path, "w185") }
+					srcset={ posters.URL(path, "w185") + " 185w, " + posters.URL(path, "w342") + " 342w" }
 					sizes="(min-width: 1024px) 200px, 45vw"
 					alt=""
 					loading="lazy"
@@ -31,7 +32,7 @@ templ Poster(path, title string, small bool) {
 // alt is empty when the name is shown next to it.
 templ providerLogo(p tracking.Provider, alt string) {
 	if p.LogoPath != "" {
-		<img src={ tmdb.LogoURL(p.LogoPath) } alt={ alt } title={ p.Name } loading="lazy" class="size-6 shrink-0 rounded-md bg-surface-2 object-cover"/>
+		<img src={ posters.LogoURL(p.LogoPath) } alt={ alt } title={ p.Name } loading="lazy" class="size-6 shrink-0 rounded-md bg-surface-2 object-cover"/>
 	} else {
 		<span title={ p.Name } aria-label={ alt } class="flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-2 text-[10px] font-semibold">{ initial(p.Name) }</span>
 	}
