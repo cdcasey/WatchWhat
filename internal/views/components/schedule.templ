@@ -83,7 +83,8 @@ templ DayColumn(d schedule.Day, opts []schedule.Option, today bool) {
 		}
 		if avail := unassigned(d, opts); len(avail) > 0 {
 			<form hx-post={ dayPath(d.Weekday) } hx-target="closest section" hx-swap="outerHTML" hx-disabled-elt="find button" class="mt-auto flex gap-1.5">
-				<select name="media_id" aria-label={ "Show to add to " + d.Weekday.String() } class={ selectCls, "min-w-0 flex-1" }>
+				<select name="media_id" aria-label={ "Show to add to " + d.Weekday.String() } class={ selectCls, "min-w-0 flex-1" } required>
+					<option value="" disabled selected>Select show…</option>
 					for _, o := range avail {
 						<option value={ itoa(o.MediaID) }>{ o.Title }</option>
 					}
