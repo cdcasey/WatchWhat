@@ -344,6 +344,8 @@ func TestScheduleActionsReturnOneDay(t *testing.T) {
 	if mon < 0 || sun < mon || !strings.Contains(page, "Today") {
 		t.Fatal("planner should start Monday and mark today")
 	}
+	// Add selects start on a blank placeholder, not the first show.
+	mustContain(t, page, `<option value="" disabled selected>Select show…</option>`)
 
 	for _, step := range []struct {
 		method, path string
@@ -372,6 +374,9 @@ func TestScheduleActionsReturnOneDay(t *testing.T) {
 	m := h.addMovie(7, "Movie", "watching")
 	if rec := h.hx(http.MethodPost, "/schedule/5", url.Values{"media_id": {itoa(m)}}); rec.Code != 422 || rec.Header().Get("HX-Retarget") != "#toasts" {
 		t.Fatalf("movie: %d", rec.Code)
+	}
+	if rec := h.hx(http.MethodPost, "/schedule/5", url.Values{"media_id": {""}}); rec.Code != 400 || rec.Header().Get("HX-Retarget") != "#toasts" || !strings.Contains(rec.Body.String(), "Pick a show") {
+		t.Fatalf("empty pick: %d", rec.Code)
 	}
 	if rec := h.hx(http.MethodPost, "/schedule/9", url.Values{"media_id": {itoa(a)}}); rec.Code != 404 {
 		t.Fatalf("bad day: %d", rec.Code)
